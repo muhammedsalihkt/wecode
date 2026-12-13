@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { Calendar, CheckCircle2, AlertCircle, XCircle, Loader2, ArrowRight } from 'lucide-react';
 import api from '../../../services/api';
 import Navbar from '../../../components/navbar/Navbar';
+import noImage from '../../../assets/no_image.jpg';
+import { getMediaUrl } from '../../../utils/media';
 
 const MyBookings = () => {
   const [bookings, setBookings] = useState([]);
@@ -91,7 +93,7 @@ const MyBookings = () => {
                 {/* Image Section */}
                 <div className="w-full sm:w-40 h-48 sm:h-auto shrink-0 bg-slate-200 dark:bg-slate-800 overflow-hidden">
                   <img 
-                    src={booking.cover_image ? (booking.cover_image.startsWith('http') ? booking.cover_image : `http://127.0.0.1:8000${booking.cover_image}`) : 'https://via.placeholder.com/300'}
+                    src={getMediaUrl(booking.cover_image, noImage)}
                     alt={booking.venue_name} 
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" 
                   />

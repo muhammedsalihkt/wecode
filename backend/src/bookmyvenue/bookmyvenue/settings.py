@@ -10,24 +10,40 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
+from datetime import timedelta
 from pathlib import Path
 import os
+import sys
+
+from decouple import config
+import dj_database_url
+
+
+def _split_csv(value: str) -> list[str]:
+    return [item.strip() for item in value.split(",") if item.strip()]
 
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
-
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-1ywa$3+rtgws+qq*)8pulzes)vf4og8+p37q$)%edueg!75pu5'
+IS_COLLECTSTATIC = len(sys.argv) > 1 and sys.argv[1] == "collectstatic"
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = config("DEBUG", default=False, cast=bool)
 
-ALLOWED_HOSTS = []
+# SECURITY WARNING: keep the secret key used in production secret!
+SECRET_KEY = config("SECRET_KEY", default="")
+if not SECRET_KEY:
+    if DEBUG or IS_COLLECTSTATIC:
+        SECRET_KEY = "django-insecure-local-dev-only-change-in-production"
+    else:
+        raise ValueError("SECRET_KEY environment variable must be set when DEBUG is False.")
+
+ALLOWED_HOSTS = config("ALLOWED_HOSTS", default="127.0.0.1,localhost", cast=_split_csv)
+for _env_host_key in ("RENDER_EXTERNAL_HOSTNAME", "RAILWAY_PUBLIC_DOMAIN"):
+    _platform_host = config(_env_host_key, default="").strip()
+    if _platform_host and _platform_host not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(_platform_host)
 
 
 # Application definition
@@ -40,6 +56,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    "storages",
     "corsheaders",
     'rest_framework',
     "rest_framework_simplejwt",
@@ -58,6 +75,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "corsheaders.middleware.CorsMiddleware",
     'django.middleware.security.SecurityMiddleware',
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -89,16 +107,26 @@ WSGI_APPLICATION = 'bookmyvenue.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.postgresql',
-        'NAME': 'bookmyvenue',
-        'USER': 'postgres',
-        'PASSWORD': 'postgres',
-        'HOST': '127.0.0.1',
-        'PORT': '5432',
+DATABASE_URL = config("DATABASE_URL", default="")
+if DATABASE_URL:
+    DATABASES = {
+        "default": dj_database_url.parse(
+            DATABASE_URL,
+            conn_max_age=600,
+            ssl_require=config("DB_SSL_REQUIRE", default=False, cast=bool),
+        )
     }
-}
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.postgresql',
+            'NAME': config('DB_NAME', default='bookmyvenue'),
+            'USER': config('DB_USER', default='postgres'),
+            'PASSWORD': config('DB_PASSWORD', default='postgres'),
+            'HOST': config('DB_HOST', default='127.0.0.1'),
+            'PORT': config('DB_PORT', default='5432'),
+        }
+    }
 
 
 # Password validation
@@ -135,11 +163,64 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 
-STATIC_URL = 'static/'
-
+STATIC_URL = '/static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 MEDIA_URL = '/media/'
-MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
+MEDIA_ROOT = BASE_DIR / 'media'
+
+USE_CLOUD_STORAGE = config("USE_CLOUD_STORAGE", default=False, cast=bool)
+
+STORAGES = {
+    "staticfiles": {
+        "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
+    },
+}
+
+if USE_CLOUD_STORAGE and not IS_COLLECTSTATIC:
+    from botocore.config import Config
+
+    STORAGE_BUCKET_NAME = config("STORAGE_BUCKET_NAME", default="")
+    STORAGE_ACCESS_KEY = config("STORAGE_ACCESS_KEY", default="")
+    STORAGE_SECRET_KEY = config("STORAGE_SECRET_KEY", default="")
+    STORAGE_ENDPOINT_URL = config("STORAGE_ENDPOINT_URL", default="")
+    STORAGE_REGION_NAME = config("STORAGE_REGION_NAME", default="")
+    if not all([
+        STORAGE_BUCKET_NAME,
+        STORAGE_ACCESS_KEY,
+        STORAGE_SECRET_KEY,
+        STORAGE_ENDPOINT_URL,
+        STORAGE_REGION_NAME,
+    ]):
+        raise ValueError(
+            "STORAGE_BUCKET_NAME, STORAGE_ACCESS_KEY, STORAGE_SECRET_KEY, "
+            "STORAGE_ENDPOINT_URL, and STORAGE_REGION_NAME must be set when USE_CLOUD_STORAGE is True."
+        )
+
+    STORAGES["default"] = {
+        "BACKEND": "storages.backends.s3.S3Storage",
+        "OPTIONS": {
+            "bucket_name": STORAGE_BUCKET_NAME,
+            "access_key": STORAGE_ACCESS_KEY,
+            "secret_key": STORAGE_SECRET_KEY,
+            "endpoint_url": STORAGE_ENDPOINT_URL,
+            "region_name": STORAGE_REGION_NAME,
+            "default_acl": None,
+            "querystring_auth": config("STORAGE_QUERYSTRING_AUTH", default=True, cast=bool),
+            "querystring_expire": config("STORAGE_QUERYSTRING_EXPIRE", default=3600, cast=int),
+            "custom_domain": config("STORAGE_CUSTOM_DOMAIN", default="") or None,
+            "file_overwrite": False,
+            "client_config": Config(
+                signature_version="s3v4",
+                request_checksum_calculation="when_required",
+                response_checksum_validation="when_required",
+            ),
+        },
+    }
+else:
+    STORAGES["default"] = {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+    }
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
@@ -159,8 +240,6 @@ REST_FRAMEWORK = {
         "django_filters.rest_framework.DjangoFilterBackend",
     ]
 }
-
-from datetime import timedelta
 
 SIMPLE_JWT = {
     # Set BOTH tokens to last exactly 7 days
@@ -184,11 +263,24 @@ SIMPLE_JWT = {
     'USER_AUTHENTICATION_RULE': 'rest_framework_simplejwt.authentication.default_user_authentication_rule',
 }
 
-CORS_ALLOWED_ORIGINS = [
-    "http://localhost:5173",   # React dev server
-    
-]
-CORS_ALLOW_ALL_ORIGINS = True
+CORS_ALLOWED_ORIGINS = config(
+    "CORS_ALLOWED_ORIGINS",
+    default="http://localhost:5173,http://127.0.0.1:5173",
+    cast=_split_csv,
+)
+CORS_ALLOW_ALL_ORIGINS = config("CORS_ALLOW_ALL_ORIGINS", default=False, cast=bool)
+
+CSRF_TRUSTED_ORIGINS = config(
+    "CSRF_TRUSTED_ORIGINS",
+    default="http://localhost:5173,http://127.0.0.1:5173",
+    cast=_split_csv,
+)
+for _env_host_key in ("RENDER_EXTERNAL_HOSTNAME", "RAILWAY_PUBLIC_DOMAIN"):
+    _platform_host = config(_env_host_key, default="").strip()
+    if _platform_host:
+        _origin = f"https://{_platform_host}"
+        if _origin not in CSRF_TRUSTED_ORIGINS:
+            CSRF_TRUSTED_ORIGINS.append(_origin)
 
 
 # CELERY_BROKER_URL = "redis://127.0.0.1:6379/0"
@@ -206,22 +298,34 @@ CORS_ALLOW_ALL_ORIGINS = True
 # CELERY_ENABLE_UTC = False
 
 
+RAZORPAY_KEY_ID = config("RAZORPAY_KEY_ID", default="")
+RAZORPAY_KEY_SECRET = config("RAZORPAY_KEY_SECRET", default="")
 
-from decouple import config
-
-RAZORPAY_KEY_ID = config("RAZORPAY_KEY_ID")
-RAZORPAY_KEY_SECRET = config("RAZORPAY_KEY_SECRET")
-
+REDIS_URL = config("REDIS_URL", default="redis://127.0.0.1:6379/1")
+_REDIS_OPTIONS = {
+    "CLIENT_CLASS": "django_redis.client.DefaultClient",
+}
+if REDIS_URL.startswith("rediss://"):
+    _REDIS_OPTIONS["CONNECTION_POOL_KWARGS"] = {"ssl_cert_reqs": None}
 
 CACHES = {
     "default": {
         "BACKEND": "django_redis.cache.RedisCache",
-        "LOCATION": "redis://127.0.0.1:6379/1", 
-        "OPTIONS": {
-            "CLIENT_CLASS": "django_redis.client.DefaultClient",
-        }
+        "LOCATION": REDIS_URL,
+        "OPTIONS": _REDIS_OPTIONS,
     }
 }
+
+if not DEBUG:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    USE_X_FORWARDED_HOST = True
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_SSL_REDIRECT = config("SECURE_SSL_REDIRECT", default=True, cast=bool)
+    SECURE_REDIRECT_EXEMPT = [r"^health/$"]
+    SECURE_HSTS_SECONDS = config("SECURE_HSTS_SECONDS", default=31536000, cast=int)
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = True
 
 
 

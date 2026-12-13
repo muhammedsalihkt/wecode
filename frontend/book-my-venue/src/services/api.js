@@ -1,8 +1,9 @@
 import axios from 'axios';
+import { API_ORIGIN } from '../utils/media';
 
 // 1. Create an Axios instance
 const api = axios.create({
-  baseURL: 'http://127.0.0.1:8000/api/',
+  baseURL: `${API_ORIGIN}/api/`,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -45,9 +46,7 @@ api.interceptors.response.use(
       try {
         const refreshToken = sessionStorage.getItem('refreshToken');
         
-        // FIX 2: Hardcode the full URL (or define it as a constant outside)
-        // FIX 3: Change 'refreshToken' payload key to 'refresh' (Standard Django SimpleJWT)
-        const refreshResponse = await axios.post('http://127.0.0.1:8000/api/auth/jwt/refresh/', {
+        const refreshResponse = await axios.post(`${API_ORIGIN}/api/auth/jwt/refresh/`, {
           refresh: refreshToken, 
         });
 

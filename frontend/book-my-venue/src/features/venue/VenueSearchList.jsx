@@ -7,6 +7,7 @@ import {
   Filter, ChevronLeft, ChevronRight
 } from 'lucide-react';
 import api from '../../services/api'; 
+import { getMediaUrl } from '../../utils/media';
 import noImage from '../../assets/no_image.jpg';
 import Footer from '../../components/footer/Footer';
 
@@ -17,7 +18,6 @@ const VenueSearchList = () => {
   const [availableCategories, setAvailableCategories] = useState([]);
 
   const navigate = useNavigate();
-  const baseUrl = 'http://127.0.0.1:8000/';
 
   // --- Pagination State ---
   const [currentPage, setCurrentPage] = useState(1);
@@ -359,7 +359,7 @@ const VenueSearchList = () => {
                       dark:bg-slate-900/50 dark:backdrop-blur-md dark:border-white/10 dark:shadow-[0_10px_25px_-5px_rgba(0,0,0,0.5)] dark:hover:shadow-pink-600/20"
                   >
                     <div className="relative h-48 bg-slate-200 dark:bg-slate-800">
-                      <img src={venue?.cover_image ? `${baseUrl}${venue.cover_image}` : noImage} alt={venue.name} className="w-full h-full object-cover" />
+                      <img src={getMediaUrl(venue?.cover_image, noImage)} alt={venue.name} className="w-full h-full object-cover" />
                       {venue.is_featured && (
                         <span className="absolute top-3 left-3 bg-black/70 backdrop-blur-md text-white text-xs font-bold px-3 py-1 rounded-md">
                           Featured

@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import api from '../../../services/api';
 import Navbar from '../../../components/navbar/Navbar';
+import { getMediaUrl } from '../../../utils/media';
 
 const BookingDetail = () => {
   const { id } = useParams(); 
@@ -122,7 +123,7 @@ const BookingDetail = () => {
               <div className="h-48 overflow-hidden bg-slate-200 dark:bg-slate-800">
                 {booking.cover_image && (
                   <img 
-                    src={booking.cover_image.startsWith('http') ? booking.cover_image : `http://127.0.0.1:8000${booking.cover_image}`} 
+                    src={getMediaUrl(booking.cover_image)} 
                     alt={booking.venue.name} 
                     className="w-full h-full object-cover" 
                   />

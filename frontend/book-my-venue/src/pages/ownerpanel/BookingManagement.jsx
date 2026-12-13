@@ -8,6 +8,7 @@ import {
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import api from '../../services/api';
+import { getMediaUrl } from '../../utils/media';
 
 const BookingManagement = () => {
   const [searchParams] = useSearchParams();
@@ -307,7 +308,7 @@ const BookingManagement = () => {
             {/* Image Header */}
             {selectedBooking?.venue?.cover_image ? (
               <div className="h-48 w-full relative shrink-0">
-                <img src={`http://127.0.0.1:8000/${selectedBooking.venue.cover_image}`} alt="Venue Cover" className="w-full h-full object-cover" />
+                <img src={getMediaUrl(selectedBooking.venue.cover_image)} alt="Venue Cover" className="w-full h-full object-cover" />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent"></div>
                 <button onClick={() => setIsModalOpen(false)} className="absolute top-4 right-4 p-2 bg-black/30 hover:bg-black/50 text-white rounded-full backdrop-blur-md transition-colors"><X size={20} /></button>
                 <div className="absolute bottom-4 left-5 text-white">

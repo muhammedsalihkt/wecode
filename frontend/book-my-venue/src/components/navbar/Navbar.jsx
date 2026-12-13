@@ -3,6 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { Search, Moon, Sun, Menu as MenuIcon, X as XIcon } from 'lucide-react'; // Make sure lucide-react is installed
 import { authAPI } from '../../services/auth.api';
 import api from '../../services/api';
+import { getMediaUrl } from '../../utils/media';
 import noProfileImage from '../../assets/no_profile.jpg';
 
 // Accept searchValue and onSearchChange as optional props
@@ -12,7 +13,6 @@ const Navbar = ({ searchValue, onSearchChange }) => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [profileImage, setProfileImage] = useState(null);
   const navigate = useNavigate();
-  const baseUrl = 'http://127.0.0.1:8000';
 
   useEffect(() => {
     const savedTheme = localStorage.getItem('theme') || 'light';
@@ -110,7 +110,7 @@ const Navbar = ({ searchValue, onSearchChange }) => {
           {isLoggedIn ? (
             <>
               <div className="w-10 h-10 rounded-full overflow-hidden border-2 border-slate-200 dark:border-white/10 cursor-pointer bg-slate-100 dark:bg-[#080716] flex items-center justify-center" onClick={() => { navigate('/customer-profile'); setIsMobileMenuOpen(false); }}>
-                {profileImage ? <img src={profileImage.startsWith('http') ? profileImage : `${baseUrl}${profileImage}`} alt="Profile" 
+                {profileImage ? <img src={getMediaUrl(profileImage)} alt="Profile" 
                               className="w-full h-full object-cover bg-white"/> : <span className="text-lg opacity-70">👤</span>}
               </div>
               <button className="w-full bg-pink-600 dark:bg-[#EA327A] text-white py-2.5 rounded-lg font-medium" onClick={handleLogout}>Logout</button>
@@ -134,7 +134,7 @@ const Navbar = ({ searchValue, onSearchChange }) => {
           {isLoggedIn ? (
             <>
               <div className="w-[42px] h-[42px] rounded-full overflow-hidden border-2 border-slate-200 dark:border-white/10 cursor-pointer transition-transform hover:scale-105 hover:border-pink-600 dark:hover:border-[#EA327A] shrink-0" onClick={() => navigate('/customer-profile')}>
-                <img src={profileImage || noProfileImage} alt="Profile" className="w-full h-full object-cover bg-white" />
+                <img src={getMediaUrl(profileImage, noProfileImage)} alt="Profile" className="w-full h-full object-cover bg-white" />
               </div>
               <button className="bg-pink-600 dark:bg-[#EA327A] text-white px-6 py-2.5 rounded-lg font-medium transition-colors hover:opacity-90" onClick={handleLogout}>Logout</button>
             </>
