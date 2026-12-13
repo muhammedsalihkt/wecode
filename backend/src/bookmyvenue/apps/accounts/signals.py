@@ -1,0 +1,48 @@
+from django.db.models.signals import post_save
+from django.dispatch import receiver
+from django.conf import settings
+from .models import CustomerProfile,OwnerApplication,OwnerProfile
+from django.utils import timezone
+
+# 1. Signal to CREATE the profile when a new user is created
+@receiver(post_save, sender=settings.AUTH_USER_MODEL)
+def create_customer_profile(sender, instance, created, **kwargs):
+    """
+    'created' is a boolean that is True only the first time the User is saved into the database.
+    """
+    if created:
+        CustomerProfile.objects.create(user=instance)
+
+# 2. Signal to SAVE the profile whenever the user is saved
+@receiver(post_save, sender=settings.AUTH_USER_MODEL)
+def save_customer_profile(sender, instance, **kwargs):
+    """
+    This ensures that if you ever call user.save(), the associated profile saves as well.
+    """
+    try:
+        instance.customer_profile.save()
+    except CustomerProfile.DoesNotExist:
+        # Failsafe just in case a user was created without a profile
+        CustomerProfile.objects.create(user=instance)
+
+@receiver(post_save, sender=OwnerApplication)
+def create_owner_profile_on_approval(sender, instance, created, **kwargs):
+    """
+    Auto-create OwnerProfile when application_status changes to APPROVED.
+    """
+    if instance.application_status == "APPROVED":
+        # Check if profile already exists
+        if not hasattr(instance.user, "owner_profile"):
+            OwnerProfile.objects.create(
+                user=instance.user,
+                application=instance,
+                business_name=instance.business_name,
+                owner_name=instance.owner_name,
+                business_email=instance.business_email,
+                business_phone=instance.business_phone,
+                gst_number=instance.gst_number,
+                pan_number=instance.pan_number,
+                is_verified=True,
+                verified_at=timezone.now(),
+                verified_by=instance.reviewed_by,
+            )
